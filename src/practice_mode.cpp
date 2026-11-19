@@ -10,6 +10,7 @@
 #include "dmc4_plugin.h"
 #include "training.hpp"
 #include "practice_menu.hpp"
+#include "props.hpp"
 #include "imgui.h"
 #include <cstdio>
 #include <cstdlib>
@@ -42,7 +43,8 @@ void save_settings() {
     const training::Settings& s = training::settings;
     char v[16];
     const struct { const char* key; int value; } items[] = {{"player_hp", s.player_hp}, {"player_dt", s.player_dt},
-        {"enemy", s.enemy}, {"count", s.count}, {"respawn", s.respawn}, {"behaviour", s.behaviour}, {"enemy_hp", s.enemy_hp}};
+        {"enemy", s.enemy}, {"count", s.count}, {"respawn", s.respawn}, {"behaviour", s.behaviour}, {"enemy_hp", s.enemy_hp},
+        {"prop", props::selected}};
     for (const auto& i : items) { snprintf(v, sizeof v, "%d", i.value); api->config_set(self, i.key, v); }
 }
 
@@ -62,6 +64,7 @@ void load_settings() {
     s.respawn = load("respawn", 0, 0, 1) != 0;
     s.behaviour = load("behaviour", 0, 0, training::BEH_COUNT - 1);
     s.enemy_hp = load("enemy_hp", 0, 0, training::EHP_COUNT - 1);
+    props::selected = load("prop", 0, 0, props::count() - 1);
 }
 
 void log(int level, const char* text) { api->log(self, level, text); }
@@ -108,6 +111,7 @@ void on_frame(void*) {
         if (want_clear) last_cleared = training::clear();
         training::frame(true);
     }
+    props::frame(practice_frames >= 0);   // not in_room: loading enemies mustn't release the props
     want_spawn = 0;
     want_clear = 0;
     if (want_enter) {
@@ -183,6 +187,7 @@ DMC4_PLUGIN_EXPORT int dmc4_plugin_init(const dmc4_api* a, dmc4_plugin* s, dmc4_
         api->on_panel(self, on_panel, nullptr);
     }
     training::init(api, self);
+    props::init(api, self);
     load_settings();
     api->on_frame(self, on_frame, nullptr);
 

@@ -7,5 +7,5 @@ cd /d %~dp0
 if "%DMC4_HOOK%"=="" set DMC4_HOOK=D:\dmc4_hook
 set IMGUI=%DMC4_HOOK%\dependencies\imgui
 if not exist build mkdir build
-cl /nologo /LD /O2 /MT /EHsc /std:c++20 /W3 /DIMGUI_DISABLE_OBSOLETE_FUNCTIONS /I"%DMC4_HOOK%\plugin_sdk\include" /I"%IMGUI%" src\practice_mode.cpp src\training.cpp src\practice_menu.cpp "%IMGUI%\imgui.cpp" "%IMGUI%\imgui_draw.cpp" "%IMGUI%\imgui_widgets.cpp" "%IMGUI%\imgui_tables.cpp" /Fobuild\ /Febuild\practice_mode.dll
+cl /nologo /LD /O2 /MT /EHsc /std:c++20 /W3 /DIMGUI_DISABLE_OBSOLETE_FUNCTIONS /I"%DMC4_HOOK%\plugin_sdk\include" /I"%IMGUI%" src\practice_mode.cpp src\training.cpp src\practice_menu.cpp src\props.cpp "%IMGUI%\imgui.cpp" "%IMGUI%\imgui_draw.cpp" "%IMGUI%\imgui_widgets.cpp" "%IMGUI%\imgui_tables.cpp" /Fobuild\ /Febuild\practice_mode.dll
 echo build exit %errorlevel%

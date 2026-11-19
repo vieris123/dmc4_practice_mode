@@ -1,5 +1,6 @@
 #include "practice_menu.hpp"
 #include "training.hpp"
+#include "props.hpp"
 #include <cstdio>
 
 // Three pages, in the cut practice mode's own art where the pause sheet has it (id\pause\main01.anm frames,
@@ -10,6 +11,7 @@
 //   ENEMY SETTING     Enemy, Count, Spawn, Clear All, Respawn, Enemy Behaviour, Enemy HP (text: no images for them)
 //   (the enemy list)  every spawnable enemy, A on Enemy: a list longer than the window, so it scrolls (the settings
 //                     menus' scroll element, drawn by the hook)
+//   STAGE PROPS       Prop, Place, Remove Last, Remove All (text): gimmicks from the stock rooms (props.cpp)
 // B goes back a page, then closes the menu; the menu opens on PRACTICE OPTION.
 namespace practice_menu {
 namespace {
@@ -17,7 +19,7 @@ namespace {
 const dmc4_api* api;
 void (*changed)() = nullptr;
 
-enum Page { TOP, PLAYER, ENEMY, PICK };
+enum Page { TOP, PLAYER, ENEMY, PICK, PROPS };
 int g_page = TOP;
 
 // pause sheet frames
@@ -28,6 +30,8 @@ const int kDtImages[training::DT_COUNT] = {kNormal, kInfinity};
 
 enum PlayerRow { P_HP, P_DT, P_EXIT, P_ROWS };
 enum EnemyRow { ENEMY_TYPE, COUNT, SPAWN, CLEAR, RESPAWN, BEHAVIOUR, ENEMY_HP, E_ROWS };
+enum TopRow { T_PLAYER, T_ENEMY, T_PROPS, T_ROWS };
+enum PropRow { PROP, PLACE, REMOVE_LAST, REMOVE_ALL, PR_ROWS };
 
 int cycle(int value, int step, int count) { return ((value + step) % count + count) % count; }
 
@@ -38,13 +42,14 @@ int title_image(void*) {
 }
 
 int row_count(void*) {
-    return g_page == TOP ? 2 : g_page == PLAYER ? P_ROWS : g_page == PICK ? api->game->enemy_type_count() : E_ROWS;
+    return g_page == TOP ? T_ROWS : g_page == PLAYER ? P_ROWS : g_page == PICK ? api->game->enemy_type_count()
+         : g_page == PROPS ? PR_ROWS : E_ROWS;
 }
 
 void row_images(void*, int row, int* label, int* value) {
     const training::Settings& s = training::settings;
     if (g_page == TOP) {
-        *label = 1 + (row == 0 ? kPlayerSetting : kEnemySetting);
+        if (row != T_PROPS) *label = 1 + (row == T_PLAYER ? kPlayerSetting : kEnemySetting);   // no art for props: text
     } else if (g_page == PLAYER) {
         if (row == P_HP) *value = 1 + kHpImages[s.player_hp];
         if (row == P_DT) { *label = 1 + kDtGauge; *value = 1 + kDtImages[s.player_dt]; }
@@ -57,6 +62,16 @@ void row_text(void*, int row, char* label, uint32_t label_size, char* value, uin
     const char* l = "";
     char v[64] = "";
     if (g_page == PLAYER && row == P_HP) l = "HP";
+    if (g_page == TOP && row == T_PROPS) l = "Stage Props";
+    if (g_page == PROPS) {
+        switch (row) {
+        case PROP: l = "Prop"; snprintf(v, sizeof v, "%s", props::name(props::selected)); break;
+        case PLACE: l = "Place"; break;
+        case REMOVE_LAST: l = "Remove Last"; break;
+        case REMOVE_ALL: l = "Remove All"; snprintf(v, sizeof v, "%d placed", props::placed()); break;
+        default: break;
+        }
+    }
     if (g_page == PICK) {
         const char* name = api->game->enemy_type_name(row);
         l = name ? name : "?";
@@ -89,6 +104,9 @@ void change(void*, int row, int step) {
         if (row == P_HP) s.player_hp = cycle(s.player_hp, step, training::HP_COUNT);
         else if (row == P_DT) s.player_dt = cycle(s.player_dt, step, training::DT_COUNT);
         else return;
+    } else if (g_page == PROPS) {
+        if (row != PROP) return;
+        props::selected = cycle(props::selected, step, props::count());
     } else if (g_page == ENEMY) {
         switch (row) {
         case ENEMY_TYPE: s.enemy = cycle(s.enemy, step, api->game->enemy_type_count()); break;
@@ -105,7 +123,7 @@ void change(void*, int row, int step) {
 }
 
 void decide(void*, int row) {
-    if (g_page == TOP) g_page = row == 0 ? PLAYER : ENEMY;
+    if (g_page == TOP) g_page = row == T_PLAYER ? PLAYER : row == T_ENEMY ? ENEMY : PROPS;
     else if (g_page == PLAYER && row == P_EXIT) g_page = TOP;
     else if (g_page == ENEMY && row == ENEMY_TYPE) g_page = PICK;
     else if (g_page == PICK) {
@@ -115,6 +133,9 @@ void decide(void*, int row) {
     }
     else if (g_page == ENEMY && row == SPAWN) training::spawn();
     else if (g_page == ENEMY && row == CLEAR) training::clear();
+    else if (g_page == PROPS && (row == PROP || row == PLACE)) props::place();
+    else if (g_page == PROPS && row == REMOVE_LAST) props::remove_last();
+    else if (g_page == PROPS && row == REMOVE_ALL) props::remove_all();
 }
 
 int back(void*) {
@@ -132,7 +153,7 @@ bool install(const dmc4_api* a, dmc4_plugin* self, int room, void (*on_change)()
     r.size = sizeof r;
     r.room = room;
     r.label = "Practice";
-    r.description = "Player and enemy settings, enemy spawning.";
+    r.description = "Player and enemy settings, enemy spawning, stage props.";
     r.menu.title = "Practice";
     r.menu.row_count = row_count;
     r.menu.row_text = row_text;
