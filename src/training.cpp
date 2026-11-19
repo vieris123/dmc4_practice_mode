@@ -1,4 +1,5 @@
 #include "training.hpp"
+#include "stand_still.hpp"
 #include <cstring>
 
 namespace training {
@@ -76,6 +77,7 @@ int enemies() {
 void init(const dmc4_api* a, dmc4_plugin* s) {
     api = a;
     self = s;
+    stand_still::init(a, s);
 }
 
 void apply() {   // every setting the menu shows is held, "Normal" too: normal gameplay, whatever the user's own switches
@@ -86,13 +88,19 @@ void apply() {   // every setting the menu shows is held, "Normal" too: normal g
     hold("InfDT", "infinite_dt", s.player_dt == DT_INFINITE);
     hold("HealthSettings", "infinite_health_enemy", s.enemy_hp == EHP_INFINITE);
     hold("HealthSettings", "one_hit_kill", s.enemy_hp == EHP_ONE_HIT);
-    hold("FreezeEnemies", "freeze_enemies", s.behaviour == BEH_STAND_STILL);
+    // Stand Still: the plugin's own decision filter (stand_still.cpp, hook API 7); FreezeEnemies (10 classes frozen
+    // outright, falls and hit reactions too) only on an older hook. Its get-ups are the enemies' own decisions, so attacks
+    // are refused as with Don't Attack.
+    const bool still = s.behaviour == BEH_STAND_STILL;
+    stand_still::set(still);
+    hold("FreezeEnemies", "freeze_enemies", still && !stand_still::available());
     hold("SpawnedEnemiesAttack", "SpawnedEnemiesAttack", true);   // spawned Scarecrows have no route node: without it they never attack
-    hold("EnemyAI", "enemy_no_attacks", s.behaviour == BEH_NO_ATTACK);
+    hold("EnemyAI", "enemy_no_attacks", s.behaviour == BEH_NO_ATTACK || still);
 }
 
 void release() {
     if (!g_active) return;
+    stand_still::set(false);
     api->mods->release_all(self);
     g_active = false;
     g_spawned = false;
