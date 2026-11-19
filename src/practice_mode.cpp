@@ -204,6 +204,8 @@ DMC4_PLUGIN_EXPORT int dmc4_plugin_init(const dmc4_api* a, dmc4_plugin* s, dmc4_
         row.label = "Practice";
         row.description = "Practice in an open arena: spawn enemies,\nset your HP and DT and theirs.";
         row.decide = enter_from_menu;
+        row.label_image = 37 + 1;            // PRACTICE: the cut practice row's own label on the Mission Menu's sheet
+        row.label_image_selected = 24 + 1;   // and its silver one
         if (!api->menus->mission_row(self, &row)) log(DMC4_LOG_WARN, "no Practice row in the Mission Menu (see the hook's log)");
     }
     return 0;

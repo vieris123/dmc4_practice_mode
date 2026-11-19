@@ -74,6 +74,11 @@ bool install(const dmc4_api* a, dmc4_plugin* self, int room, void (*on_change)()
     r.menu.row_text = row_text;
     r.menu.change = change;
     r.menu.decide = decide;
+    // the cut practice mode's own art on the pause sheet (main01.anm): PRACTICE out of PRACTICE END (frame 28, its first
+    // 157 pixels; nothing else shows that frame) and the PRACTICE OPTION title (frame 21)
+    r.label_image = 28 + 1;
+    r.label_image_width = 157;
+    r.title_image = 21 + 1;
     return api->menus->pause_row(self, &r) != 0;
 }
 
