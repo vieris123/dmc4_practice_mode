@@ -6,7 +6,7 @@
 // Step 2: the practice settings (training.cpp), applied while in the room, released when it's left; set from the pause
 // menu's Practice row (practice_menu.cpp, in the Map row's place) or the plugin's panel.
 // Entering: the panel's Enter button, from a room or from the Mission Menu (dmc4_hook's mission_menu path: the menu
-// starts its difficulty's mission, which loads this room). Later: the Practice row in the Mission Menu.
+// starts its difficulty's mission, which loads this room), and the Mission Menu's Practice row (in My History's place).
 #include "dmc4_plugin.h"
 #include "training.hpp"
 #include "practice_menu.hpp"
@@ -81,6 +81,11 @@ void room_final(const dmc4_room_call* call) {
     snprintf(line, sizeof line, "left the practice room after %u frames", static_cast<RoomFields*>(call->fields)->frames);
     log(DMC4_LOG_INFO, line);
     api->rooms->base(call);   // saves the player, frees the room's units
+}
+
+// the Mission Menu's Practice row (in My History's place): start the menu's difficulty into the practice room
+void enter_from_menu(void*) {
+    if (!api->rooms->enter(kRoom)) log(DMC4_LOG_WARN, "couldn't start the practice room from the Mission Menu");
 }
 
 void on_menu_change() {   // the pause menu's Practice submenu (game thread)
@@ -159,7 +164,7 @@ DMC4_PLUGIN_EXPORT int dmc4_plugin_init(const dmc4_api* a, dmc4_plugin* s, dmc4_
     api = a;
     self = s;
     info->name = "Practice Mode";
-    info->version = "0.4";
+    info->version = "0.5";
     info->author = "dmc4_hook";
     info->description = "DMC4's cut practice mode: a practice arena (room 950) with player / enemy settings and enemy spawning.";
     if (api->version < 5) {
@@ -193,5 +198,13 @@ DMC4_PLUGIN_EXPORT int dmc4_plugin_init(const dmc4_api* a, dmc4_plugin* s, dmc4_
     room_registered = api->rooms->register_class(self, &room) != 0;   // logs why when refused
     if (room_registered && !practice_menu::install(api, self, kRoom, on_menu_change))
         log(DMC4_LOG_WARN, "no Practice row in the pause menu (see the hook's log)");
+    if (room_registered) {
+        dmc4_mission_row row = {};
+        row.size = sizeof row;
+        row.label = "Practice";
+        row.description = "Practice in an open arena: spawn enemies,\nset your HP and DT and theirs.";
+        row.decide = enter_from_menu;
+        if (!api->menus->mission_row(self, &row)) log(DMC4_LOG_WARN, "no Practice row in the Mission Menu (see the hook's log)");
+    }
     return 0;
 }
