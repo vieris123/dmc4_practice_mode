@@ -8,6 +8,8 @@
 //   PLAYER SETTING    HP: NORMAL / INFINITY / NO DAMAGE (images; the sheet has no "HP" label: text), D.T. GAUGE:
 //                     NORMAL / INFINITY, EXIT (images): the cut uPracPlSet's HP / DT gauge types
 //   ENEMY SETTING     Enemy, Count, Spawn, Clear All, Respawn, Enemy Behaviour, Enemy HP (text: no images for them)
+//   (the enemy list)  every spawnable enemy, A on Enemy: a list longer than the window, so it scrolls (the settings
+//                     menus' scroll element, drawn by the hook)
 // B goes back a page, then closes the menu; the menu opens on PRACTICE OPTION.
 namespace practice_menu {
 namespace {
@@ -15,7 +17,7 @@ namespace {
 const dmc4_api* api;
 void (*changed)() = nullptr;
 
-enum Page { TOP, PLAYER, ENEMY };
+enum Page { TOP, PLAYER, ENEMY, PICK };
 int g_page = TOP;
 
 // pause sheet frames
@@ -32,10 +34,12 @@ int cycle(int value, int step, int count) { return ((value + step) % count + cou
 int page(void*) { return g_page; }
 
 int title_image(void*) {
-    return 1 + (g_page == PLAYER ? kPlayerSetting : g_page == ENEMY ? kEnemySetting : kPracticeOption);
+    return 1 + (g_page == PLAYER ? kPlayerSetting : g_page == ENEMY || g_page == PICK ? kEnemySetting : kPracticeOption);
 }
 
-int row_count(void*) { return g_page == TOP ? 2 : g_page == PLAYER ? P_ROWS : E_ROWS; }
+int row_count(void*) {
+    return g_page == TOP ? 2 : g_page == PLAYER ? P_ROWS : g_page == PICK ? api->game->enemy_type_count() : E_ROWS;
+}
 
 void row_images(void*, int row, int* label, int* value) {
     const training::Settings& s = training::settings;
@@ -53,6 +57,11 @@ void row_text(void*, int row, char* label, uint32_t label_size, char* value, uin
     const char* l = "";
     char v[64] = "";
     if (g_page == PLAYER && row == P_HP) l = "HP";
+    if (g_page == PICK) {
+        const char* name = api->game->enemy_type_name(row);
+        l = name ? name : "?";
+        if (row == s.enemy) snprintf(v, sizeof v, "%s", "Selected");
+    }
     if (g_page == ENEMY) {
         switch (row) {
         case ENEMY_TYPE: {
@@ -98,13 +107,19 @@ void change(void*, int row, int step) {
 void decide(void*, int row) {
     if (g_page == TOP) g_page = row == 0 ? PLAYER : ENEMY;
     else if (g_page == PLAYER && row == P_EXIT) g_page = TOP;
+    else if (g_page == ENEMY && row == ENEMY_TYPE) g_page = PICK;
+    else if (g_page == PICK) {
+        training::settings.enemy = row;
+        g_page = ENEMY;
+        if (changed) changed();
+    }
     else if (g_page == ENEMY && row == SPAWN) training::spawn();
     else if (g_page == ENEMY && row == CLEAR) training::clear();
 }
 
 int back(void*) {
     if (g_page == TOP) return 0;   // close the menu
-    g_page = TOP;
+    g_page = g_page == PICK ? ENEMY : TOP;
     return 1;
 }
 
