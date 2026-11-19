@@ -2,38 +2,73 @@
 #include "training.hpp"
 #include <cstdio>
 
+// Three pages, in the cut practice mode's own art where the pause sheet has it (id\pause\main01.anm frames,
+// Vibed\RE\pause_menu.md):
+//   PRACTICE OPTION   PLAYER SETTING, ENEMY SETTING (title-style images)
+//   PLAYER SETTING    HP: NORMAL / INFINITY / NO DAMAGE (images; the sheet has no "HP" label: text), D.T. GAUGE:
+//                     NORMAL / INFINITY, EXIT (images): the cut uPracPlSet's HP / DT gauge types
+//   ENEMY SETTING     Enemy, Count, Spawn, Clear All, Respawn, Enemy Behaviour, Enemy HP (text: no images for them)
+// B goes back a page, then closes the menu; the menu opens on PRACTICE OPTION.
 namespace practice_menu {
 namespace {
 
 const dmc4_api* api;
 void (*changed)() = nullptr;
 
-enum Row { PLAYER_HP, PLAYER_DT, ENEMY, COUNT, SPAWN, CLEAR, RESPAWN, BEHAVIOUR, ENEMY_HP, ROWS };
+enum Page { TOP, PLAYER, ENEMY };
+int g_page = TOP;
+
+// pause sheet frames
+constexpr int kPlayerSetting = 19, kEnemySetting = 20, kPracticeOption = 21, kPracticeEnd = 28, kDtGauge = 30,
+              kExit = 32, kInfinity = 38, kNoDamage = 39, kNormal = 40;
+const int kHpImages[training::HP_COUNT] = {kNormal, kInfinity, kNoDamage};   // Normal, Infinite, Invincible
+const int kDtImages[training::DT_COUNT] = {kNormal, kInfinity};
+
+enum PlayerRow { P_HP, P_DT, P_EXIT, P_ROWS };
+enum EnemyRow { ENEMY_TYPE, COUNT, SPAWN, CLEAR, RESPAWN, BEHAVIOUR, ENEMY_HP, E_ROWS };
 
 int cycle(int value, int step, int count) { return ((value + step) % count + count) % count; }
 
-int row_count(void*) { return ROWS; }
+int page(void*) { return g_page; }
+
+int title_image(void*) {
+    return 1 + (g_page == PLAYER ? kPlayerSetting : g_page == ENEMY ? kEnemySetting : kPracticeOption);
+}
+
+int row_count(void*) { return g_page == TOP ? 2 : g_page == PLAYER ? P_ROWS : E_ROWS; }
+
+void row_images(void*, int row, int* label, int* value) {
+    const training::Settings& s = training::settings;
+    if (g_page == TOP) {
+        *label = 1 + (row == 0 ? kPlayerSetting : kEnemySetting);
+    } else if (g_page == PLAYER) {
+        if (row == P_HP) *value = 1 + kHpImages[s.player_hp];
+        if (row == P_DT) { *label = 1 + kDtGauge; *value = 1 + kDtImages[s.player_dt]; }
+        if (row == P_EXIT) *label = 1 + kExit;
+    }
+}
 
 void row_text(void*, int row, char* label, uint32_t label_size, char* value, uint32_t value_size) {
     const training::Settings& s = training::settings;
     const char* l = "";
     char v[64] = "";
-    switch (row) {
-    case PLAYER_HP: l = "Player HP"; snprintf(v, sizeof v, "%s", training::kPlayerHp[s.player_hp]); break;
-    case PLAYER_DT: l = "Player DT"; snprintf(v, sizeof v, "%s", training::kPlayerDt[s.player_dt]); break;
-    case ENEMY: {
-        l = "Enemy";
-        const char* name = api->game->enemy_type_name(s.enemy);
-        snprintf(v, sizeof v, "%s", name ? name : "?");
-        break;
-    }
-    case COUNT: l = "Count"; snprintf(v, sizeof v, "%d", s.count); break;
-    case SPAWN: l = "Spawn"; break;
-    case CLEAR: l = "Clear All"; break;
-    case RESPAWN: l = "Respawn"; snprintf(v, sizeof v, "%s", s.respawn ? "On" : "Off"); break;
-    case BEHAVIOUR: l = "Enemy Behaviour"; snprintf(v, sizeof v, "%s", training::kBehaviour[s.behaviour]); break;
-    case ENEMY_HP: l = "Enemy HP"; snprintf(v, sizeof v, "%s", training::kEnemyHp[s.enemy_hp]); break;
-    default: break;
+    if (g_page == PLAYER && row == P_HP) l = "HP";
+    if (g_page == ENEMY) {
+        switch (row) {
+        case ENEMY_TYPE: {
+            l = "Enemy";
+            const char* name = api->game->enemy_type_name(s.enemy);
+            snprintf(v, sizeof v, "%s", name ? name : "?");
+            break;
+        }
+        case COUNT: l = "Count"; snprintf(v, sizeof v, "%d", s.count); break;
+        case SPAWN: l = "Spawn"; break;
+        case CLEAR: l = "Clear All"; break;
+        case RESPAWN: l = "Respawn"; snprintf(v, sizeof v, "%s", s.respawn ? "On" : "Off"); break;
+        case BEHAVIOUR: l = "Enemy Behaviour"; snprintf(v, sizeof v, "%s", training::kBehaviour[s.behaviour]); break;
+        case ENEMY_HP: l = "Enemy HP"; snprintf(v, sizeof v, "%s", training::kEnemyHp[s.enemy_hp]); break;
+        default: break;
+        }
     }
     snprintf(label, label_size, "%s", l);
     snprintf(value, value_size, "%s", v);
@@ -41,22 +76,36 @@ void row_text(void*, int row, char* label, uint32_t label_size, char* value, uin
 
 void change(void*, int row, int step) {
     training::Settings& s = training::settings;
-    switch (row) {
-    case PLAYER_HP: s.player_hp = cycle(s.player_hp, step, training::HP_COUNT); break;
-    case PLAYER_DT: s.player_dt = cycle(s.player_dt, step, training::DT_COUNT); break;
-    case ENEMY: s.enemy = cycle(s.enemy, step, api->game->enemy_type_count()); break;
-    case COUNT: s.count = cycle(s.count - 1, step, 10) + 1; break;
-    case RESPAWN: s.respawn = !s.respawn; break;
-    case BEHAVIOUR: s.behaviour = cycle(s.behaviour, step, training::BEH_COUNT); break;
-    case ENEMY_HP: s.enemy_hp = cycle(s.enemy_hp, step, training::EHP_COUNT); break;
-    default: return;
+    if (g_page == PLAYER) {
+        if (row == P_HP) s.player_hp = cycle(s.player_hp, step, training::HP_COUNT);
+        else if (row == P_DT) s.player_dt = cycle(s.player_dt, step, training::DT_COUNT);
+        else return;
+    } else if (g_page == ENEMY) {
+        switch (row) {
+        case ENEMY_TYPE: s.enemy = cycle(s.enemy, step, api->game->enemy_type_count()); break;
+        case COUNT: s.count = cycle(s.count - 1, step, 10) + 1; break;
+        case RESPAWN: s.respawn = !s.respawn; break;
+        case BEHAVIOUR: s.behaviour = cycle(s.behaviour, step, training::BEH_COUNT); break;
+        case ENEMY_HP: s.enemy_hp = cycle(s.enemy_hp, step, training::EHP_COUNT); break;
+        default: return;
+        }
+    } else {
+        return;
     }
     if (changed) changed();
 }
 
 void decide(void*, int row) {
-    if (row == SPAWN) training::spawn();
-    else if (row == CLEAR) training::clear();
+    if (g_page == TOP) g_page = row == 0 ? PLAYER : ENEMY;
+    else if (g_page == PLAYER && row == P_EXIT) g_page = TOP;
+    else if (g_page == ENEMY && row == SPAWN) training::spawn();
+    else if (g_page == ENEMY && row == CLEAR) training::clear();
+}
+
+int back(void*) {
+    if (g_page == TOP) return 0;   // close the menu
+    g_page = TOP;
+    return 1;
 }
 
 } // namespace
@@ -74,12 +123,19 @@ bool install(const dmc4_api* a, dmc4_plugin* self, int room, void (*on_change)()
     r.menu.row_text = row_text;
     r.menu.change = change;
     r.menu.decide = decide;
-    // the cut practice mode's own art on the pause sheet (main01.anm): PRACTICE out of PRACTICE END (frame 28, its first
-    // 157 pixels; nothing else shows that frame) and the PRACTICE OPTION title (frame 21)
-    r.label_image = 28 + 1;
+    r.menu.page = page;
+    r.menu.title_image = title_image;
+    r.menu.row_images = row_images;
+    r.menu.back = back;
+    // PRACTICE out of PRACTICE END (frame 28, its first 157 pixels; nothing else shows that frame)
+    r.label_image = kPracticeEnd + 1;
     r.label_image_width = 157;
-    r.title_image = 21 + 1;
+    r.title_image = kPracticeOption + 1;
     return api->menus->pause_row(self, &r) != 0;
+}
+
+void frame() {
+    if (!api->menus->menu_open()) g_page = TOP;   // the menu opens on PRACTICE OPTION
 }
 
 } // namespace practice_menu

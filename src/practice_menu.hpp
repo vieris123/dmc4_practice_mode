@@ -7,4 +7,5 @@
 namespace practice_menu {
 // on_change: a setting changed (save it, apply it); in the practice room only
 bool install(const dmc4_api* api, dmc4_plugin* self, int room, void (*on_change)());
+void frame();   // game thread, every frame: the menu opens on its first page
 }

@@ -94,6 +94,7 @@ void on_menu_change() {   // the pause menu's Practice submenu (game thread)
 }
 
 void on_frame(void*) {
+    practice_menu::frame();
     void* room = api->rooms->current();
     room_now = api->rooms->room_number(room);
     auto* f = static_cast<RoomFields*>(api->rooms->fields(room));   // NULL unless it's a registered class's room
