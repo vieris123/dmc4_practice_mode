@@ -11,6 +11,10 @@ enum PlayerHp { HP_NORMAL, HP_INFINITE, HP_INVINCIBLE, HP_COUNT };
 enum PlayerDt { DT_NORMAL, DT_INFINITE, DT_COUNT };
 enum EnemyHp { EHP_NORMAL, EHP_INFINITE, EHP_ONE_HIT, EHP_COUNT };
 enum Behaviour { BEH_NORMAL, BEH_STAND_STILL, BEH_NO_ATTACK, BEH_COUNT };
+// the game's difficulty while in the room: DIFF_MISSION = the one the mission was started on, else the game's
+// difficulty + 1 (sMediator::mGameDifficulty 0 Human ... 3 Dante Must Die; 4 Legendary Dark Knight is Son of Sparda
+// with more enemies, which the room's own spawning makes moot)
+enum Difficulty { DIFF_MISSION, DIFF_HUMAN, DIFF_DEVIL_HUNTER, DIFF_SON_OF_SPARDA, DIFF_DMD, DIFF_COUNT };
 
 struct Settings {
     int player_hp = HP_NORMAL;
@@ -20,6 +24,7 @@ struct Settings {
     bool respawn = false;   // the same group again when every enemy is gone
     int behaviour = BEH_NORMAL;
     int enemy_hp = EHP_NORMAL;
+    int difficulty = DIFF_MISSION;
 };
 
 extern Settings settings;
@@ -27,6 +32,7 @@ extern const char* const kPlayerHp[HP_COUNT];
 extern const char* const kPlayerDt[DT_COUNT];
 extern const char* const kEnemyHp[EHP_COUNT];
 extern const char* const kBehaviour[BEH_COUNT];
+extern const char* const kDifficulty[DIFF_COUNT];
 
 void init(const dmc4_api* api, dmc4_plugin* self);
 void apply();           // the settings into the game (in the practice room); game thread

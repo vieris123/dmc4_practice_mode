@@ -44,7 +44,7 @@ void save_settings() {
     char v[16];
     const struct { const char* key; int value; } items[] = {{"player_hp", s.player_hp}, {"player_dt", s.player_dt},
         {"enemy", s.enemy}, {"count", s.count}, {"respawn", s.respawn}, {"behaviour", s.behaviour}, {"enemy_hp", s.enemy_hp},
-        {"prop", props::selected}};
+        {"difficulty", s.difficulty}, {"prop", props::selected}};
     for (const auto& i : items) { snprintf(v, sizeof v, "%d", i.value); api->config_set(self, i.key, v); }
 }
 
@@ -64,6 +64,7 @@ void load_settings() {
     s.respawn = load("respawn", 0, 0, 1) != 0;
     s.behaviour = load("behaviour", 0, 0, training::BEH_COUNT - 1);
     s.enemy_hp = load("enemy_hp", 0, 0, training::EHP_COUNT - 1);
+    s.difficulty = load("difficulty", 0, 0, training::DIFF_COUNT - 1);
     props::selected = load("prop", 0, 0, props::count() - 1);
 }
 
@@ -147,6 +148,7 @@ void on_panel(void*) {
     changed |= ImGui::Checkbox("Respawn", &s.respawn);
     changed |= ImGui::Combo("Behaviour", &s.behaviour, training::kBehaviour, training::BEH_COUNT);
     changed |= ImGui::Combo("Enemy HP", &s.enemy_hp, training::kEnemyHp, training::EHP_COUNT);
+    changed |= ImGui::Combo("Difficulty", &s.difficulty, training::kDifficulty, training::DIFF_COUNT);
     if (practice_frames >= 0) {
         if (ImGui::Button("Spawn")) ++want_spawn;
         ImGui::SameLine();

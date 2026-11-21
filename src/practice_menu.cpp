@@ -6,9 +6,12 @@
 // Three pages, in the cut practice mode's own art where the pause sheet has it (id\pause\main01.anm frames,
 // Vibed\RE\pause_menu.md):
 //   PRACTICE OPTION   PLAYER SETTING, ENEMY SETTING (title-style images)
-//   PLAYER SETTING    HP: NORMAL / INFINITY / NO DAMAGE (images; the sheet has no "HP" label: text), D.T. GAUGE:
-//                     NORMAL / INFINITY, EXIT (images): the cut uPracPlSet's HP / DT gauge types
-//   ENEMY SETTING     Enemy, Count, Spawn, Clear All, Respawn, Enemy Behaviour, Enemy HP (text: no images for them)
+//   PLAYER SETTING    H.P.: NORMAL / INFINITY / NO DAMAGE, D.T. GAUGE: NORMAL / INFINITY, EXIT (images): the
+//                     cut uPracPlSet's HP / DT gauge types. H.P. is frame 45, which the package's pause sheet adds
+//                     (tools\build_pause_labels.py); with the game's own sheet the row shows "H.p." in text
+//   ENEMY SETTING     Enemy, Count, Spawn, Clear All, Respawn, Enemy Behaviour, Enemy H.p., Difficulty
+//                     (text: no images for them)
+// Text rows are set in the pause labels' own lettering (a label font, see install), with the image rows' spacing.
 //   (the enemy list)  every spawnable enemy, A on Enemy: a list longer than the window, so it scrolls (the settings
 //                     menus' scroll element, drawn by the hook)
 //   STAGE PROPS       Prop, Place, Remove Last, Remove All (text): gimmicks from the stock rooms (props.cpp)
@@ -24,12 +27,12 @@ int g_page = TOP;
 
 // pause sheet frames
 constexpr int kPlayerSetting = 19, kEnemySetting = 20, kPracticeOption = 21, kPracticeEnd = 28, kDtGauge = 30,
-              kExit = 32, kInfinity = 38, kNoDamage = 39, kNormal = 40;
+              kExit = 32, kInfinity = 38, kNoDamage = 39, kNormal = 40, kHpLabel = 45;
 const int kHpImages[training::HP_COUNT] = {kNormal, kInfinity, kNoDamage};   // Normal, Infinite, Invincible
 const int kDtImages[training::DT_COUNT] = {kNormal, kInfinity};
 
 enum PlayerRow { P_HP, P_DT, P_EXIT, P_ROWS };
-enum EnemyRow { ENEMY_TYPE, COUNT, SPAWN, CLEAR, RESPAWN, BEHAVIOUR, ENEMY_HP, E_ROWS };
+enum EnemyRow { ENEMY_TYPE, COUNT, SPAWN, CLEAR, RESPAWN, BEHAVIOUR, ENEMY_HP, DIFFICULTY, E_ROWS };
 enum TopRow { T_PLAYER, T_ENEMY, T_PROPS, T_ROWS };
 enum PropRow { PROP, PLACE, REMOVE_LAST, REMOVE_ALL, PR_ROWS };
 
@@ -51,7 +54,7 @@ void row_images(void*, int row, int* label, int* value) {
     if (g_page == TOP) {
         if (row != T_PROPS) *label = 1 + (row == T_PLAYER ? kPlayerSetting : kEnemySetting);   // no art for props: text
     } else if (g_page == PLAYER) {
-        if (row == P_HP) *value = 1 + kHpImages[s.player_hp];
+        if (row == P_HP) { *label = 1 + kHpLabel; *value = 1 + kHpImages[s.player_hp]; }
         if (row == P_DT) { *label = 1 + kDtGauge; *value = 1 + kDtImages[s.player_dt]; }
         if (row == P_EXIT) *label = 1 + kExit;
     }
@@ -61,7 +64,7 @@ void row_text(void*, int row, char* label, uint32_t label_size, char* value, uin
     const training::Settings& s = training::settings;
     const char* l = "";
     char v[64] = "";
-    if (g_page == PLAYER && row == P_HP) l = "HP";
+    if (g_page == PLAYER && row == P_HP) l = "H.p.";   // shown only without the package's sheet (no frame 45)
     if (g_page == TOP && row == T_PROPS) l = "Stage Props";
     if (g_page == PROPS) {
         switch (row) {
@@ -90,7 +93,8 @@ void row_text(void*, int row, char* label, uint32_t label_size, char* value, uin
         case CLEAR: l = "Clear All"; break;
         case RESPAWN: l = "Respawn"; snprintf(v, sizeof v, "%s", s.respawn ? "On" : "Off"); break;
         case BEHAVIOUR: l = "Enemy Behaviour"; snprintf(v, sizeof v, "%s", training::kBehaviour[s.behaviour]); break;
-        case ENEMY_HP: l = "Enemy HP"; snprintf(v, sizeof v, "%s", training::kEnemyHp[s.enemy_hp]); break;
+        case ENEMY_HP: l = "Enemy H.p."; snprintf(v, sizeof v, "%s", training::kEnemyHp[s.enemy_hp]); break;
+        case DIFFICULTY: l = "Difficulty"; snprintf(v, sizeof v, "%s", training::kDifficulty[s.difficulty]); break;
         default: break;
         }
     }
@@ -114,6 +118,7 @@ void change(void*, int row, int step) {
         case RESPAWN: s.respawn = !s.respawn; break;
         case BEHAVIOUR: s.behaviour = cycle(s.behaviour, step, training::BEH_COUNT); break;
         case ENEMY_HP: s.enemy_hp = cycle(s.enemy_hp, step, training::EHP_COUNT); break;
+        case DIFFICULTY: s.difficulty = cycle(s.difficulty, step, training::DIFF_COUNT); break;
         default: return;
         }
     } else {
@@ -167,6 +172,9 @@ bool install(const dmc4_api* a, dmc4_plugin* self, int room, void (*on_change)()
     r.label_image = kPracticeEnd + 1;
     r.label_image_width = 157;
     r.title_image = kPracticeOption + 1;
+    // the text rows in the pause labels' lettering: nativePC\practice\label_font.msg / .tex, made by
+    // tools\font\make_game_font.py (upper case = capitals, lower case = small caps, as the labels: "Enemy H.p.")
+    r.font = "practice\\label_font";
     return api->menus->pause_row(self, &r) != 0;
 }
 

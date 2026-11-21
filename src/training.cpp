@@ -9,6 +9,7 @@ const char* const kPlayerHp[HP_COUNT] = {"Normal", "Infinite", "Invincible"};
 const char* const kPlayerDt[DT_COUNT] = {"Normal", "Infinite"};
 const char* const kEnemyHp[EHP_COUNT] = {"Normal", "Infinite", "One Hit"};
 const char* const kBehaviour[BEH_COUNT] = {"Normal", "Stand Still", "Don't Attack"};
+const char* const kDifficulty[DIFF_COUNT] = {"Mission", "Human", "Devil Hunter", "Son of Sparda", "Dante Must Die"};
 
 namespace {
 
@@ -32,6 +33,35 @@ void refill_hp() {
             const float max = *reinterpret_cast<const float*>(p + kHpMax);
             if (max > 0.0f) *reinterpret_cast<float*>(p + kHp) = max;
         }
+}
+
+// The difficulty: sMediator +0x140 mGameDifficulty (0 Human ... 3 Dante Must Die, 4 Legendary Dark Knight). The game
+// reads it when it needs it, not once per mission: every hit's damage both ways (uDamage::calcPlEmCorrect /
+// calcEmPlCorrect, 5-entry tables), the enemies' AI checks (uEm019 / uEm022 checkAction, uEnemy::move's DMD rules), so a
+// change shows at once.
+// The mission's own value is kept while in the room and put back when it's left (Mission keeps an LDK mission's 4).
+constexpr uintptr_t kDifficultyOfs = 0x140;
+int g_mission_difficulty = -1;   // -1 = not taken over
+
+uint32_t* difficulty_word() {
+    const uintptr_t m = reinterpret_cast<uintptr_t>(api->game->object(DMC4_OBJ_MEDIATOR));
+    return m ? reinterpret_cast<uint32_t*>(m + kDifficultyOfs) : nullptr;
+}
+
+void apply_difficulty(int setting) {
+    uint32_t* d = difficulty_word();
+    if (!d) return;
+    if (g_mission_difficulty < 0) {
+        if (setting == DIFF_MISSION) return;   // nothing to change or to put back
+        g_mission_difficulty = static_cast<int>(*d);
+    }
+    *d = setting == DIFF_MISSION ? static_cast<uint32_t>(g_mission_difficulty) : static_cast<uint32_t>(setting - 1);
+}
+
+void restore_difficulty() {
+    if (g_mission_difficulty < 0) return;
+    if (uint32_t* d = difficulty_word()) *d = static_cast<uint32_t>(g_mission_difficulty);
+    g_mission_difficulty = -1;
 }
 
 // units on the enemy line: cUnit +4 flags (bits 0-2 = mBeFlag: 3 and up = on its way out), +8 the next unit
@@ -96,10 +126,12 @@ void apply() {   // every setting the menu shows is held, "Normal" too: normal g
     hold("FreezeEnemies", "freeze_enemies", still && !stand_still::available());
     hold("SpawnedEnemiesAttack", "SpawnedEnemiesAttack", true);   // spawned Scarecrows have no route node: without it they never attack
     hold("EnemyAI", "enemy_no_attacks", s.behaviour == BEH_NO_ATTACK || still);
+    apply_difficulty(s.difficulty);
 }
 
 void release() {
     if (!g_active) return;
+    restore_difficulty();
     stand_still::set(false);
     api->mods->release_all(self);
     g_active = false;

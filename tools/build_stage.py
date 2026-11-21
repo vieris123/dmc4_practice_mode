@@ -30,6 +30,24 @@ from dmc4xml import sdl as sdl_codec
 SKIP = {".exe", ".bat", ".xml", ".txt", ".rar"}
 RAW = {".tex", ".spc"}
 SWAPS = [(b"st705", b"st950"), (b"room705", b"room950")]
+# Left out (2026-11-21; nothing in the stage names them, checked by path across every file):
+# - xcr\...: arc entries renamed scr -> xcr back when an arc's file had to be hidden for a loose one to load (before
+#   HDD File Priority); no file names an xcr path, and the st950 ones' loose copies are under scr\st950\stage.
+# - leftovers of the loose st705 folder: an edited sky model and a model no .sdl places (with its texture), a cube map
+#   copy the models don't use (they name scr\st000\stage's), filter schedulers st950.sdl doesn't list.
+# - what the loose st705.sdl no longer runs (its scheduler list dropped the vanilla -m00 and -f00; the unit still named
+#   st950-f00 runs st305-f00): the Bloody Palace floor (-m00: st950-m00.mod, st700-m30-haniwa.mod and their iwa /
+#   mannaka / tile textures, the st000 cube map) and the stock filter (-f00: kakusan, sashi, GhostMask). Of the st700
+#   files only st700-t-cubesui_BM stays (the water surface, st950-m12-suimen.mod).
+DROP_DIRS = ("xcr\\", "scr\\st000\\")
+DROP = {r"scr\st950\stage\st950-m60-sora-edit.mod", r"scr\st950\stage\st950-spidertwerk.mod",
+        r"scr\st950\stage\st700-t-spidertwerk.tex", r"scr\st950\stage\st000-t-cubetest1_cm.tex",
+        r"scr\st950\sdl\filter.sdl", r"scr\st950\sdl\st209-f00.sdl",
+        r"scr\st950\sdl\st950-m00.sdl", r"scr\st950\stage\st950-m00.mod", r"scr\st700\stage\st700-m30-haniwa.mod",
+        r"scr\st950\sdl\st950-f00.sdl", r"scr\st950\stage\st950-t-kakusan_bm.tex",
+        r"scr\st950\stage\st950-t-sashi_bm.tex", r"system\filter\ghostmask.tex"}
+DROP |= {r"%s\st700-t-%s_%s.tex" % (d, t, m) for d in (r"scr\st950\stage", r"scr\st700\stage")
+         for t in ("iwa", "mannaka", "tile") for m in ("bm", "mm", "nm")}
 
 
 def renamed(rel):
@@ -38,8 +56,12 @@ def renamed(rel):
     return rel
 
 
+def dropped(out_rel):
+    return out_rel.startswith(DROP_DIRS) or out_rel in DROP
+
+
 def collect(arc, loose):
-    files = {}   # output rel path -> (source, source rel)
+    files = {}   # output rel path (lower case) -> (source, source rel)
     for root, _, names in os.walk(arc):
         for n in names:
             if os.path.splitext(n)[1].lower() in SKIP: continue
@@ -52,7 +74,7 @@ def collect(arc, loose):
             src = os.path.join(root, n)
             rel = os.path.join("scr", "st705", os.path.relpath(src, loose))
             files[renamed(rel).lower()] = (src, rel)   # the loose file wins
-    return files
+    return {k: v for k, v in files.items() if not dropped(k)}
 
 
 def main(arc, loose, out):
